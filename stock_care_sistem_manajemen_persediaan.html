@@ -1,0 +1,2256 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>STOCK CARE - Manajemen Persediaan & Pemantauan Kedaluwarsa</title>
+    <!-- Menggunakan Google Fonts: Plus Jakarta Sans & Inter untuk tipografi modern dan bersih -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Menggunakan Tailwind CSS untuk tata letak responsif dan komponen modern -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Menggunakan Lucide Icons untuk ikon antarmuka yang tajam dan konsisten -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Menggunakan Chart.js untuk grafik ringkasan stok di Dashboard -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Konfigurasi Warna Kustom Tailwind sesuai tema STOCK CARE -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        navy: {
+                            800: '#1E3A8A', // Biru Tua Utama
+                            900: '#0F172A', // Biru Tua Gelap (Sidebar)
+                            950: '#090D16',
+                        },
+                        skybrand: {
+                            50: '#F0F9FF',
+                            100: '#E0F2FE',
+                            500: '#0EA5E9', // Biru Muda Aksen
+                            600: '#0284C7',
+                        },
+                        emeraldbrand: {
+                            50: '#ECFDF5',
+                            500: '#10B981', // Aksen Hijau Segar
+                            600: '#059669',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- =========================================================================
+         BAGIAN CSS (style.css)
+         Mengatur gaya kustom, scrollbar, animasi transisi, dan mode cetak laporan
+         ========================================================================= -->
+    <style>
+        /* Pengaturan dasar halaman */
+        body {
+            background-color: #F8FAFC;
+            color: #1E293B;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, .brand-font {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        /* Kustomisasi Scrollbar agar terlihat bersih */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F1F5F9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8;
+        }
+
+        /* Transisi halaman mulus */
+        .page-section {
+            display: none;
+            animation: fadeIn 0.25s ease-in-out;
+        }
+        .page-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Gaya navigasi sidebar aktif */
+        .nav-item {
+            transition: all 0.2s ease;
+        }
+        .nav-item.active {
+            background: linear-gradient(90deg, rgba(14, 165, 233, 0.18) 0%, rgba(14, 165, 233, 0.04) 100%);
+            color: #38BDF8;
+            border-left: 3px solid #38BDF8;
+            font-weight: 600;
+        }
+
+        /* Pengaturan khusus saat mencetak laporan (Print) */
+        @media print {
+            body {
+                background-color: #FFFFFF !important;
+            }
+            #sidebar, #topbar, .no-print {
+                display: none !important;
+            }
+            #main-wrapper {
+                margin-left: 0 !important;
+                padding: 0 !important;
+            }
+            .print-area {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+            }
+            table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+            }
+            th, td {
+                border: 1px solid #CBD5E1 !important;
+                padding: 8px !important;
+                font-size: 12px !important;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-sky-500 selection:text-white">
+
+    <!-- Overlay Gelap untuk Sidebar Mobile -->
+    <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden backdrop-blur-xs transition-opacity"></div>
+
+    <!-- =========================================================================
+         SIDEBAR NAVIGASI KIRI
+         ========================================================================= -->
+    <aside id="sidebar" class="fixed top-0 left-0 z-40 h-screen w-64 bg-navy-900 text-slate-300 transition-transform duration-300 -translate-x-full lg:translate-x-0 flex flex-col justify-between shadow-xl">
+        <div>
+            <!-- Logo Aplikasi STOCK CARE -->
+            <div class="h-16 flex items-center justify-between px-6 border-b border-slate-800">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-emerald-500 flex items-center justify-center text-white shadow-md shadow-sky-500/20">
+                        <i data-lucide="package-check" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <span class="brand-font text-lg font-extrabold tracking-tight text-white block leading-none">STOCK CARE</span>
+                        <span class="text-[10px] text-sky-400 font-medium tracking-wider uppercase">Inventory & Expiry</span>
+                    </div>
+                </div>
+                <button onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Daftar Menu Utama -->
+            <nav class="p-3 space-y-1 overflow-y-auto max-h-[calc(100vh-8rem)]">
+                <p class="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Menu Utama</p>
+                
+                <button onclick="navigateTo('dashboard')" id="nav-dashboard" class="nav-item active w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-slate-800/70 hover:text-white text-left">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+                    <span>Dashboard</span>
+                </button>
+
+                <button onclick="navigateTo('barang')" id="nav-barang" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-slate-800/70 hover:text-white text-left">
+                    <i data-lucide="boxes" class="w-4 h-4 shrink-0"></i>
+                    <span>Data Barang</span>
+                </button>
+
+                <button onclick="navigateTo('kategori')" id="nav-kategori" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-slate-800/70 hover:text-white text-left">
+                    <i data-lucide="tags" class="w-4 h-4 shrink-0"></i>
+                    <span>Kategori Barang</span>
+                </button>
+
+                <p class="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Transaksi Stok</p>
+
+                <button onclick="navigateTo('masuk')" id="nav-masuk" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-slate-800/70 hover:text-white text-left">
+                    <i data-lucide="arrow-down-to-line" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                    <span>Barang Masuk</span>
+                </button>
+
+                <button onclick="navigateTo('keluar')" id="nav-keluar" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-slate-800/70 hover:text-white text-left">
+                    <i data-lucide="arrow-up-from-line" class="w-4 h-4 text-sky-400 shrink-0"></i>
+                    <span>Barang Keluar</span>
+                </button>
+
+                <p class="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Pengawasan & Laporan</p>
+
+                <button onclick="navigateTo('kedaluwarsa')" id="nav-kedaluwarsa" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm hover:bg-slate-800/70 hover:text-white text-left">
+                    <div class="flex items-center gap-3">
+                        <i data-lucide="calendar-clock" class="w-4 h-4 text-amber-400 shrink-0"></i>
+                        <span>Monitoring Kedaluwarsa</span>
+                    </div>
+                    <span id="sidebar-exp-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold bg-amber-500/20 text-amber-300 rounded-full">0</span>
+                </button>
+
+                <button onclick="navigateTo('laporan')" id="nav-laporan" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-slate-800/70 hover:text-white text-left">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4 shrink-0"></i>
+                    <span>Laporan</span>
+                </button>
+
+                <button onclick="navigateTo('notifikasi')" id="nav-notifikasi" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm hover:bg-slate-800/70 hover:text-white text-left">
+                    <div class="flex items-center gap-3">
+                        <i data-lucide="bell" class="w-4 h-4 shrink-0"></i>
+                        <span>Notifikasi</span>
+                    </div>
+                    <span id="sidebar-notif-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold bg-rose-500 text-white rounded-full">0</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- Footer Sidebar: Reset Data Contoh -->
+        <div class="p-4 border-t border-slate-800 bg-navy-950/40">
+            <button onclick="confirmResetDemoData()" class="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-400 hover:text-white bg-slate-800/60 hover:bg-slate-800 rounded-lg transition">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span>Reset Data Contoh</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- =========================================================================
+         KONTEN UTAMA (WRAPPER KANAN)
+         ========================================================================= -->
+    <div id="main-wrapper" class="lg:ml-64 min-h-screen flex flex-col">
+        
+        <!-- TOPBAR HEADER -->
+        <header id="topbar" class="sticky top-0 z-20 h-16 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 focus:outline-none">
+                    <i data-lucide="menu" class="w-5 h-5"></i>
+                </button>
+                <div>
+                    <h1 id="page-title" class="text-lg sm:text-xl font-bold text-slate-800">Dashboard Persediaan</h1>
+                    <p id="current-date-display" class="text-xs text-slate-500 hidden sm:block"></p>
+                </div>
+            </div>
+
+            <!-- Kanan Topbar: Tombol Cepat & Lonceng Notifikasi -->
+            <div class="flex items-center gap-2 sm:gap-4">
+                <button onclick="openItemModal()" class="hidden sm:flex items-center gap-1.5 px-3.5 py-2 bg-navy-800 hover:bg-navy-900 text-white text-xs font-semibold rounded-xl shadow-xs transition cursor-pointer">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Tambah Barang</span>
+                </button>
+
+                <!-- Ikon Lonceng Notifikasi -->
+                <div class="relative">
+                    <button onclick="toggleNotifDropdown()" id="notif-bell-btn" class="relative p-2.5 rounded-xl bg-slate-100 hover:bg-sky-50 text-slate-600 hover:text-navy-800 transition cursor-pointer" title="Lihat Notifikasi">
+                        <i data-lucide="bell" class="w-5 h-5"></i>
+                        <span id="topbar-notif-count" class="hidden absolute -top-1 -right-1 min-w-[20px] h-5 px-1 bg-rose-500 text-white text-[11px] font-bold rounded-full flex items-center justify-center shadow-xs">0</span>
+                    </button>
+
+                    <!-- Dropdown Preview Notifikasi -->
+                    <div id="notif-dropdown" class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-50">
+                        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                            <span class="font-bold text-sm text-slate-800">Peringatan Stok & Kedaluwarsa</span>
+                            <span id="dropdown-notif-badge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">0 Peringatan</span>
+                        </div>
+                        <div id="notif-dropdown-list" class="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                            <!-- Diisi via JavaScript -->
+                        </div>
+                        <div class="p-2.5 bg-slate-50 border-t border-slate-200 text-center">
+                            <button onclick="navigateTo('notifikasi'); toggleNotifDropdown(false);" class="text-xs font-semibold text-navy-800 hover:text-sky-600">
+                                Lihat Semua Notifikasi &rarr;
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Profil Pengguna Sederhana -->
+                <div class="flex items-center gap-2.5 pl-2 border-l border-slate-200">
+                    <div class="w-9 h-9 rounded-full bg-sky-100 text-navy-800 font-bold text-sm flex items-center justify-center border border-sky-200">
+                        SC
+                    </div>
+                    <div class="hidden md:block text-left">
+                        <p class="text-xs font-bold text-slate-800 leading-tight">Pengelola Toko</p>
+                        <p class="text-[11px] text-emerald-600 font-medium">Sistem Aktif</p>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- AREA KONTEN HALAMAN -->
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+
+            <!-- =================================================================
+                 1. HALAMAN DASHBOARD
+                 ================================================================= -->
+            <section id="section-dashboard" class="page-section active space-y-6">
+                <!-- Banner Selamat Datang Singkat -->
+                <div class="bg-gradient-to-r from-navy-900 via-navy-800 to-sky-700 rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-sky-200 text-xs font-medium mb-2">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            Pemantauan Real-time Aktif
+                        </span>
+                        <h2 class="text-xl sm:text-2xl font-bold">Ringkasan Kondisi Persediaan</h2>
+                        <p class="text-sm text-sky-100/90 mt-1">Pantau ketersediaan stok dan cegah kerugian akibat barang kedaluwarsa lebih awal.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="navigateTo('masuk')" class="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold rounded-xl shadow-xs flex items-center gap-1.5 transition cursor-pointer">
+                            <i data-lucide="arrow-down-to-line" class="w-4 h-4"></i> Catat Barang Masuk
+                        </button>
+                        <button onclick="navigateTo('keluar')" class="px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white text-xs font-semibold rounded-xl backdrop-blur-xs flex items-center gap-1.5 transition cursor-pointer">
+                            <i data-lucide="arrow-up-from-line" class="w-4 h-4"></i> Catat Barang Keluar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 5 Kartu Ringkasan Utama (Cards) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <!-- Card 1: Total Seluruh Barang -->
+                    <div onclick="navigateTo('barang')" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition cursor-pointer group">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Jenis Barang</span>
+                            <div class="w-10 h-10 rounded-xl bg-blue-50 text-navy-800 flex items-center justify-center group-hover:scale-105 transition">
+                                <i data-lucide="package" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <p id="stat-total-items" class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-3">0</p>
+                        <p class="text-xs text-slate-500 mt-1">Item terdaftar di sistem</p>
+                    </div>
+
+                    <!-- Card 2: Total Stok Tersedia -->
+                    <div onclick="navigateTo('barang')" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition cursor-pointer group">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Stok Fisik</span>
+                            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-105 transition">
+                                <i data-lucide="layers" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <p id="stat-total-stock" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mt-3">0</p>
+                        <p class="text-xs text-slate-500 mt-1">Total unit seluruh kategori</p>
+                    </div>
+
+                    <!-- Card 3: Barang Hampir Habis -->
+                    <div onclick="navigateTo('notifikasi')" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition cursor-pointer group">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Stok Menipis</span>
+                            <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center group-hover:scale-105 transition">
+                                <i data-lucide="trending-down" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <p id="stat-low-stock" class="text-2xl sm:text-3xl font-extrabold text-sky-600 mt-3">0</p>
+                        <p class="text-xs text-slate-500 mt-1">Stok &le; 10 unit (perlu restock)</p>
+                    </div>
+
+                    <!-- Card 4: Mendekati Kedaluwarsa -->
+                    <div onclick="navigateTo('kedaluwarsa')" class="bg-white p-5 rounded-2xl border border-amber-200/80 shadow-xs hover:shadow-md transition cursor-pointer group">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-amber-700 uppercase tracking-wider">Segera Kedaluwarsa</span>
+                            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center group-hover:scale-105 transition">
+                                <i data-lucide="clock-alert" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <p id="stat-expiring-soon" class="text-2xl sm:text-3xl font-extrabold text-amber-600 mt-3">0</p>
+                        <p class="text-xs text-slate-500 mt-1">Kedaluwarsa 1 - 30 hari lagi</p>
+                    </div>
+
+                    <!-- Card 5: Sudah Kedaluwarsa -->
+                    <div onclick="navigateTo('kedaluwarsa')" class="bg-white p-5 rounded-2xl border border-rose-200/80 shadow-xs hover:shadow-md transition cursor-pointer group">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-rose-700 uppercase tracking-wider">Sudah Kedaluwarsa</span>
+                            <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center group-hover:scale-105 transition">
+                                <i data-lucide="alert-octagon" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <p id="stat-expired" class="text-2xl sm:text-3xl font-extrabold text-rose-600 mt-3">0</p>
+                        <p class="text-xs text-slate-500 mt-1">Segera pisahkan dari rak</p>
+                    </div>
+                </div>
+
+                <!-- Baris Tengah: Grafik Ringkasan Stok & Daftar Barang Hampir Kedaluwarsa -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Grafik Ringkasan Stok Barang -->
+                    <div class="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-base">Grafik Stok Berdasarkan Kategori</h3>
+                                <p class="text-xs text-slate-500">Distribusi jumlah stok fisik saat ini</p>
+                            </div>
+                            <span class="px-2.5 py-1 text-xs font-medium bg-sky-50 text-navy-800 rounded-lg">Live Data</span>
+                        </div>
+                        <div class="relative h-64 w-full">
+                            <canvas id="stockChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Daftar Barang Hampir Kedaluwarsa & Sudah Kedaluwarsa -->
+                    <div class="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-base">Prioritas Kedaluwarsa</h3>
+                                <p class="text-xs text-slate-500">Barang melewati atau mendekati batas waktu</p>
+                            </div>
+                            <button onclick="navigateTo('kedaluwarsa')" class="text-xs font-semibold text-navy-800 hover:text-sky-600">Semua &rarr;</button>
+                        </div>
+                        <div id="dashboard-expiry-list" class="flex-1 space-y-3 overflow-y-auto max-h-64 pr-1">
+                            <!-- Diisi via JavaScript -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Baris Bawah: Daftar Barang Stok Menipis & Aktivitas Terbaru -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Daftar Barang Stok Menipis -->
+                    <div class="lg:col-span-6 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-base">Barang dengan Stok Menipis (&le; 10)</h3>
+                                <p class="text-xs text-slate-500">Segera lakukan pemesanan ulang ke pemasok</p>
+                            </div>
+                            <button onclick="navigateTo('masuk')" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700">+ Restock</button>
+                        </div>
+                        <div id="dashboard-lowstock-list" class="space-y-2.5">
+                            <!-- Diisi via JavaScript -->
+                        </div>
+                    </div>
+
+                    <!-- Aktivitas Terbaru -->
+                    <div class="lg:col-span-6 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-base">Aktivitas Terbaru</h3>
+                                <p class="text-xs text-slate-500">Log penambahan, pengurangan & pembaruan barang</p>
+                            </div>
+                            <span class="text-xs text-slate-400">Riwayat Sistem</span>
+                        </div>
+                        <div id="dashboard-activity-list" class="space-y-3 max-h-64 overflow-y-auto pr-1">
+                            <!-- Diisi via JavaScript -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =================================================================
+                 2. HALAMAN DATA BARANG
+                 ================================================================= -->
+            <section id="section-barang" class="page-section space-y-6">
+                <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+                    <!-- Header & Tombol Tambah -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-800">Daftar Persediaan Barang</h2>
+                            <p class="text-xs text-slate-500">Kelola seluruh master data barang, jumlah stok, dan tanggal kedaluwarsa.</p>
+                        </div>
+                        <button onclick="openItemModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-navy-800 hover:bg-navy-900 text-white text-sm font-semibold rounded-xl shadow-xs transition cursor-pointer">
+                            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                            <span>Tambah Barang Baru</span>
+                        </button>
+                    </div>
+
+                    <!-- Bar Pencarian, Filter Kategori & Urutkan -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 my-5">
+                        <div class="lg:col-span-5 relative">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="search-barang" oninput="renderItemsTable()" placeholder="Cari nama atau kode barang..." class="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white transition">
+                        </div>
+                        <div class="lg:col-span-4">
+                            <select id="filter-kategori-barang" onchange="renderItemsTable()" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white transition">
+                                <option value="ALL">Semua Kategori</option>
+                            </select>
+                        </div>
+                        <div class="lg:col-span-3">
+                            <select id="sort-barang" onchange="renderItemsTable()" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white transition">
+                                <option value="default">Urutkan: Terbaru</option>
+                                <option value="exp-asc">Kedaluwarsa: Terdekat</option>
+                                <option value="exp-desc">Kedaluwarsa: Terlama</option>
+                                <option value="stock-asc">Stok: Paling Sedikit</option>
+                                <option value="name-asc">Nama: A - Z</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Tabel Data Barang Responsif -->
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                                    <th class="py-3.5 px-4">No</th>
+                                    <th class="py-3.5 px-4">Kode</th>
+                                    <th class="py-3.5 px-4">Nama Barang</th>
+                                    <th class="py-3.5 px-4">Kategori</th>
+                                    <th class="py-3.5 px-4">Stok</th>
+                                    <th class="py-3.5 px-4">Satuan</th>
+                                    <th class="py-3.5 px-4">Tgl Masuk</th>
+                                    <th class="py-3.5 px-4">Tgl Kedaluwarsa</th>
+                                    <th class="py-3.5 px-4">Status Barang</th>
+                                    <th class="py-3.5 px-4 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-barang-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Baris tabel diisi lewat JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =================================================================
+                 3. HALAMAN KATEGORI BARANG
+                 ================================================================= -->
+            <section id="section-kategori" class="page-section space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Form Tambah / Edit Kategori -->
+                    <div class="lg:col-span-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs h-fit">
+                        <h2 id="category-form-title" class="text-base font-bold text-slate-800 mb-1">Tambah Kategori Baru</h2>
+                        <p class="text-xs text-slate-500 mb-4">Kelompokkan barang agar mudah dicari dan dilaporkan.</p>
+                        
+                        <form id="form-kategori" onsubmit="handleSaveCategory(event)" class="space-y-4">
+                            <input type="hidden" id="edit-category-id">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Kategori <span class="text-rose-500">*</span></label>
+                                <input type="text" id="input-category-name" required placeholder="Contoh: Makanan Ringan" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Deskripsi Singkat</label>
+                                <textarea id="input-category-desc" rows="3" placeholder="Keterangan jenis barang dalam kategori ini..." class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+                            </div>
+                            <div class="flex gap-2 pt-1">
+                                <button type="submit" id="btn-save-category" class="flex-1 py-2.5 px-4 bg-navy-800 hover:bg-navy-900 text-white text-sm font-semibold rounded-xl transition cursor-pointer">
+                                    Simpan Kategori
+                                </button>
+                                <button type="button" id="btn-cancel-category" onclick="resetCategoryForm()" class="hidden py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition cursor-pointer">
+                                    Batal
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Daftar Kategori -->
+                    <div class="lg:col-span-8 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h2 class="text-base font-bold text-slate-800">Daftar Kategori Barang</h2>
+                                <p class="text-xs text-slate-500">Total kategori aktif beserta jumlah item di dalamnya</p>
+                            </div>
+                        </div>
+                        <div id="categories-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- Kartu kategori diisi via JS -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =================================================================
+                 4. HALAMAN BARANG MASUK
+                 ================================================================= -->
+            <section id="section-masuk" class="page-section space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Form Transaksi Barang Masuk -->
+                    <div class="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs h-fit">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                <i data-lucide="arrow-down-to-line" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base font-bold text-slate-800">Catat Barang Masuk</h2>
+                                <p class="text-xs text-slate-500">Stok barang akan otomatis bertambah</p>
+                            </div>
+                        </div>
+
+                        <form id="form-barang-masuk" onsubmit="handleStockIn(event)" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Pilih Barang <span class="text-rose-500">*</span></label>
+                                <select id="in-item-id" required class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
+                                    <!-- Diisi JS -->
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Jumlah Masuk <span class="text-rose-500">*</span></label>
+                                    <input type="number" id="in-qty" min="1" required placeholder="Contoh: 25" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal Masuk <span class="text-rose-500">*</span></label>
+                                    <input type="date" id="in-date" required class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Update Tanggal Kedaluwarsa (Opsional)</label>
+                                <input type="date" id="in-new-expiry" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <p class="text-[11px] text-slate-400 mt-1">Kosongkan jika tanggal kedaluwarsa batch baru masih sama.</p>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Keterangan / Pemasok</label>
+                                <input type="text" id="in-note" placeholder="Contoh: Restock dari PT Sumber Makmur" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <button type="submit" class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer">
+                                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                <span>Simpan Transaksi Masuk</span>
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Riwayat Barang Masuk -->
+                    <div class="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+                        <h2 class="text-base font-bold text-slate-800 mb-1">Riwayat Barang Masuk</h2>
+                        <p class="text-xs text-slate-500 mb-4">Catatan penambahan persediaan barang terbaru</p>
+                        <div class="overflow-x-auto rounded-xl border border-slate-200">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase">
+                                        <th class="py-3 px-4">Tanggal</th>
+                                        <th class="py-3 px-4">Nama Barang</th>
+                                        <th class="py-3 px-4">Jumlah Masuk</th>
+                                        <th class="py-3 px-4">Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="table-masuk-body" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Diisi JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =================================================================
+                 5. HALAMAN BARANG KELUAR
+                 ================================================================= -->
+            <section id="section-keluar" class="page-section space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Form Transaksi Barang Keluar -->
+                    <div class="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs h-fit">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                                <i data-lucide="arrow-up-from-line" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base font-bold text-slate-800">Catat Barang Keluar</h2>
+                                <p class="text-xs text-slate-500">Stok akan berkurang sesuai jumlah keluar</p>
+                            </div>
+                        </div>
+
+                        <form id="form-barang-keluar" onsubmit="handleStockOut(event)" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Pilih Barang <span class="text-rose-500">*</span></label>
+                                <select id="out-item-id" onchange="updateAvailableStockHint()" required class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white">
+                                    <!-- Diisi JS -->
+                                </select>
+                                <p id="out-stock-hint" class="text-xs font-medium text-sky-700 mt-1.5">Stok tersedia: -</p>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Jumlah Keluar <span class="text-rose-500">*</span></label>
+                                    <input type="number" id="out-qty" min="1" required placeholder="Contoh: 5" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal Keluar <span class="text-rose-500">*</span></label>
+                                    <input type="date" id="out-date" required class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Keterangan Transaksi</label>
+                                <input type="text" id="out-note" placeholder="Contoh: Penjualan harian / Pemusnahan barang expired" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500">
+                            </div>
+                            <button type="submit" class="w-full py-3 px-4 bg-navy-800 hover:bg-navy-900 text-white text-sm font-semibold rounded-xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer">
+                                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                <span>Simpan Transaksi Keluar</span>
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Riwayat Barang Keluar -->
+                    <div class="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+                        <h2 class="text-base font-bold text-slate-800 mb-1">Riwayat Barang Keluar</h2>
+                        <p class="text-xs text-slate-500 mb-4">Catatan pengurangan stok dari penjualan atau pemakaian</p>
+                        <div class="overflow-x-auto rounded-xl border border-slate-200">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase">
+                                        <th class="py-3 px-4">Tanggal</th>
+                                        <th class="py-3 px-4">Nama Barang</th>
+                                        <th class="py-3 px-4">Jumlah Keluar</th>
+                                        <th class="py-3 px-4">Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="table-keluar-body" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Diisi JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =================================================================
+                 6. HALAMAN MONITORING KEDALUWARSA (FITUR UNGGULAN)
+                 ================================================================= -->
+            <section id="section-kedaluwarsa" class="page-section space-y-6">
+                <!-- Ringkasan 3 Status Kedaluwarsa -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div onclick="setExpiryFilter('SAFE')" class="bg-white p-5 rounded-2xl border-l-4 border-l-emerald-500 border border-slate-200 shadow-xs cursor-pointer hover:shadow-md transition">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold uppercase text-emerald-700">Status Aman (&gt; 30 Hari)</span>
+                            <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                        </div>
+                        <p id="exp-count-safe" class="text-3xl font-extrabold text-slate-800 mt-2">0</p>
+                        <p class="text-xs text-slate-500 mt-1">Masa simpan masih panjang</p>
+                    </div>
+
+                    <div onclick="setExpiryFilter('WARNING')" class="bg-white p-5 rounded-2xl border-l-4 border-l-amber-500 border border-slate-200 shadow-xs cursor-pointer hover:shadow-md transition">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold uppercase text-amber-700">Segera Kedaluwarsa (1–30 Hari)</span>
+                            <span class="w-3 h-3 rounded-full bg-amber-500 animate-ping"></span>
+                        </div>
+                        <p id="exp-count-warning" class="text-3xl font-extrabold text-amber-600 mt-2">0</p>
+                        <p class="text-xs text-slate-500 mt-1">Prioritaskan penjualan / promo</p>
+                    </div>
+
+                    <div onclick="setExpiryFilter('EXPIRED')" class="bg-white p-5 rounded-2xl border-l-4 border-l-rose-500 border border-slate-200 shadow-xs cursor-pointer hover:shadow-md transition">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold uppercase text-rose-700">Sudah Kedaluwarsa (&le; 0 Hari)</span>
+                            <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+                        </div>
+                        <p id="exp-count-expired" class="text-3xl font-extrabold text-rose-600 mt-2">0</p>
+                        <p class="text-xs text-slate-500 mt-1">Dilarang dijual, segera tarik barang</p>
+                    </div>
+                </div>
+
+                <!-- Filter & Tabel Monitoring Kedaluwarsa -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-800">Pemantauan Tanggal Kedaluwarsa</h2>
+                            <p class="text-xs text-slate-500">Dihitung otomatis berdasarkan tanggal hari ini.</p>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <div class="relative">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                                <input type="text" id="search-expiry" oninput="renderExpiryMonitoring()" placeholder="Cari barang..." class="w-full sm:w-56 pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500">
+                            </div>
+                            <select id="filter-expiry-status" onchange="renderExpiryMonitoring()" class="px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500">
+                                <option value="ALL">Semua Status</option>
+                                <option value="EXPIRED">Sudah Kedaluwarsa (Merah)</option>
+                                <option value="WARNING">Segera Kedaluwarsa (Kuning)</option>
+                                <option value="SAFE">Aman (Hijau)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase">
+                                    <th class="py-3.5 px-4">Kode</th>
+                                    <th class="py-3.5 px-4">Nama Barang</th>
+                                    <th class="py-3.5 px-4">Kategori</th>
+                                    <th class="py-3.5 px-4">Sisa Stok</th>
+                                    <th class="py-3.5 px-4">Tgl Kedaluwarsa</th>
+                                    <th class="py-3.5 px-4">Sisa Waktu</th>
+                                    <th class="py-3.5 px-4">Indikator Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-expiry-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Diisi JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =================================================================
+                 7. HALAMAN LAPORAN
+                 ================================================================= -->
+            <section id="section-laporan" class="page-section space-y-6">
+                <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs print-area">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-100 no-print">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-800">Pusat Laporan Persediaan</h2>
+                            <p class="text-xs text-slate-500">Pilih jenis laporan, terapkan filter, lalu cetak atau ekspor ke CSV.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="exportReportCSV()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-xs transition cursor-pointer">
+                                <i data-lucide="download" class="w-4 h-4"></i>
+                                <span>Unduh CSV</span>
+                            </button>
+                            <button onclick="window.print()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-navy-800 hover:bg-navy-900 text-white text-xs font-semibold rounded-xl shadow-xs transition cursor-pointer">
+                                <i data-lucide="printer" class="w-4 h-4"></i>
+                                <span>Cetak Laporan</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Kontrol Filter Laporan -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 my-5 no-print">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Jenis Laporan</label>
+                            <select id="report-type" onchange="renderReport()" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500">
+                                <option value="all-stock">1. Seluruh Persediaan Barang</option>
+                                <option value="stock-in">2. Laporan Barang Masuk</option>
+                                <option value="stock-out">3. Laporan Barang Keluar</option>
+                                <option value="expiring-soon">4. Barang Hampir Kedaluwarsa</option>
+                                <option value="expired">5. Barang Sudah Kedaluwarsa</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Filter Kategori</label>
+                            <select id="report-category" onchange="renderReport()" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500">
+                                <option value="ALL">Semua Kategori</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Dari Tanggal</label>
+                            <input type="date" id="report-date-start" onchange="renderReport()" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Sampai Tanggal</label>
+                            <input type="date" id="report-date-end" onchange="renderReport()" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        </div>
+                    </div>
+
+                    <!-- Header Khusus Cetak -->
+                    <div class="mb-4">
+                        <h3 id="report-header-title" class="text-base font-bold text-navy-900">Laporan Seluruh Persediaan Barang</h3>
+                        <p id="report-header-subtitle" class="text-xs text-slate-500">Dicetak melalui sistem STOCK CARE</p>
+                    </div>
+
+                    <!-- Tabel Output Laporan -->
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table id="report-table" class="w-full text-left border-collapse">
+                            <thead id="report-table-head" class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase">
+                                <!-- Diisi dinamis JS -->
+                            </thead>
+                            <tbody id="report-table-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Diisi dinamis JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =================================================================
+                 8. HALAMAN NOTIFIKASI
+                 ================================================================= -->
+            <section id="section-notifikasi" class="page-section space-y-6">
+                <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-800">Pusat Peringatan & Notifikasi</h2>
+                            <p class="text-xs text-slate-500">Notifikasi dibuat otomatis untuk barang stok menipis, segera kedaluwarsa, dan sudah kedaluwarsa.</p>
+                        </div>
+                        <span id="notif-page-summary" class="px-3 py-1.5 rounded-xl bg-sky-50 text-navy-800 text-xs font-bold">0 Peringatan Aktif</span>
+                    </div>
+
+                    <div id="notifications-full-list" class="mt-5 space-y-3">
+                        <!-- Daftar notifikasi lengkap diisi JS -->
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- =========================================================================
+         MODAL TAMBAH / EDIT BARANG
+         ========================================================================= -->
+    <div id="modal-item" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden animate-[fadeIn_0.2s_ease-out]">
+            <div class="px-6 py-4 bg-navy-900 text-white flex items-center justify-between">
+                <h3 id="modal-item-title" class="font-bold text-base">Tambah Barang Baru</h3>
+                <button onclick="closeItemModal()" class="text-slate-400 hover:text-white p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="form-item" onsubmit="handleSaveItem(event)" class="p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+                <input type="hidden" id="item-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Kode Barang <span class="text-rose-500">*</span></label>
+                        <input type="text" id="item-code" required placeholder="BRG-006" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 uppercase">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori <span class="text-rose-500">*</span></label>
+                        <select id="item-category" required class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white">
+                            <!-- Diisi JS -->
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Barang <span class="text-rose-500">*</span></label>
+                    <input type="text" id="item-name" required placeholder="Contoh: Susu UHT Full Cream 1L" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Jumlah Stok <span class="text-rose-500">*</span></label>
+                        <input type="number" id="item-stock" min="0" required placeholder="0" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Satuan <span class="text-rose-500">*</span></label>
+                        <input type="text" id="item-unit" required placeholder="kotak / botol / bungkus / pcs" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Masuk <span class="text-rose-500">*</span></label>
+                        <input type="date" id="item-entry-date" required class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Kedaluwarsa <span class="text-rose-500">*</span></label>
+                        <input type="date" id="item-expiry-date" required class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeItemModal()" class="px-4 py-2.5 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">Batal</button>
+                    <button type="submit" class="px-5 py-2.5 text-sm font-semibold text-white bg-navy-800 hover:bg-navy-900 rounded-xl shadow-xs transition cursor-pointer">Simpan Data Barang</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         MODAL LIHAT DETAIL BARANG
+         ========================================================================= -->
+    <div id="modal-detail" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <h3 class="font-bold text-base text-slate-800">Detail Informasi Barang</h3>
+                <button onclick="closeDetailModal()" class="text-slate-400 hover:text-slate-700 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="detail-modal-content" class="p-6 space-y-3 text-sm">
+                <!-- Diisi JS -->
+            </div>
+            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 text-right">
+                <button onclick="closeDetailModal()" class="px-4 py-2 bg-navy-800 text-white text-xs font-semibold rounded-xl cursor-pointer">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         MODAL KONFIRMASI KUSTOM (PENGGANTI confirm() BROWSER)
+         ========================================================================= -->
+    <div id="modal-confirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 id="confirm-title" class="font-bold text-base text-slate-800">Konfirmasi Tindakan</h3>
+            <p id="confirm-message" class="text-xs text-slate-500 mt-1.5 mb-5">Apakah Anda yakin ingin melanjutkan?</p>
+            <div class="flex gap-2 justify-center">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
+                <button id="confirm-yes-btn" class="flex-1 py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl cursor-pointer">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         TOAST NOTIFICATION (PESAN BERHASIL / GAGAL PENGGANTI alert())
+         ========================================================================= -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- =========================================================================
+         BAGIAN JAVASCRIPT (script.js)
+         Logika lengkap aplikasi STOCK CARE, penyimpanan localStorage, perhitungan
+         tanggal kedaluwarsa otomatis, transaksi stok, laporan CSV, dan grafik.
+         ========================================================================= -->
+    <script>
+        // =====================================================================
+        // 1. KONSTANTA & STATE APLIKASI (Penyimpanan localStorage)
+        // =====================================================================
+        const STORAGE_KEYS = {
+            ITEMS: 'stockcare_items_v1',
+            CATEGORIES: 'stockcare_categories_v1',
+            TRANSACTIONS: 'stockcare_transactions_v1',
+            ACTIVITIES: 'stockcare_activities_v1'
+        };
+
+        let items = [];
+        let categories = [];
+        let transactions = [];
+        let activities = [];
+        let stockChartInstance = null;
+
+        // Fungsi pembantu untuk mendapatkan tanggal relatif dari hari ini (format YYYY-MM-DD)
+        function getRelativeDateString(daysOffset) {
+            const date = new Date();
+            date.setDate(date.getDate() + daysOffset);
+            return date.toISOString().split('T')[0];
+        }
+
+        // Data awal (Seed Data) sesuai ketentuan soal agar dashboard langsung hidup
+        function getInitialSeedData() {
+            const defaultCategories = [
+                { id: 'cat-1', name: 'Makanan', desc: 'Produk pangan olahan, roti, biskuit, dan bahan makanan.' },
+                { id: 'cat-2', name: 'Minuman', desc: 'Air mineral, susu kemasan, jus, dan minuman siap saji.' },
+                { id: 'cat-3', name: 'Obat-obatan', desc: 'Obat bebas, vitamin, dan perlengkapan P3K.' },
+                { id: 'cat-4', name: 'Kosmetik', desc: 'Produk perawatan kulit, wajah, dan kecantikan.' },
+                { id: 'cat-5', name: 'Perlengkapan rumah tangga', desc: 'Sabun, deterjen, pembersih lantai, dan kebutuhan rumah.' },
+                { id: 'cat-6', name: 'Lainnya', desc: 'Barang-barang umum di luar kategori utama.' }
+            ];
+
+            const defaultItems = [
+                {
+                    id: 'itm-1',
+                    code: 'BRG-001',
+                    name: 'Susu UHT',
+                    category: 'Minuman',
+                    stock: 20,
+                    unit: 'kotak',
+                    entryDate: getRelativeDateString(-10),
+                    expiryDate: getRelativeDateString(15) // Kedaluwarsa 15 hari lagi (Segera Kedaluwarsa)
+                },
+                {
+                    id: 'itm-2',
+                    code: 'BRG-002',
+                    name: 'Roti tawar',
+                    category: 'Makanan',
+                    stock: 10,
+                    unit: 'bungkus',
+                    entryDate: getRelativeDateString(-2),
+                    expiryDate: getRelativeDateString(5) // Kedaluwarsa 5 hari lagi (Segera Kedaluwarsa + Stok Menipis)
+                },
+                {
+                    id: 'itm-3',
+                    code: 'BRG-003',
+                    name: 'Air mineral',
+                    category: 'Minuman',
+                    stock: 50,
+                    unit: 'botol',
+                    entryDate: getRelativeDateString(-15),
+                    expiryDate: getRelativeDateString(180) // Kedaluwarsa 180 hari lagi (Aman)
+                },
+                {
+                    id: 'itm-4',
+                    code: 'BRG-004',
+                    name: 'Biskuit',
+                    category: 'Makanan',
+                    stock: 15,
+                    unit: 'bungkus',
+                    entryDate: getRelativeDateString(-45),
+                    expiryDate: getRelativeDateString(-3) // Sudah kedaluwarsa 3 hari lalu (Merah)
+                },
+                {
+                    id: 'itm-5',
+                    code: 'BRG-005',
+                    name: 'Minuman yogurt',
+                    category: 'Minuman',
+                    stock: 8,
+                    unit: 'botol',
+                    entryDate: getRelativeDateString(-5),
+                    expiryDate: getRelativeDateString(25) // Kedaluwarsa 25 hari lagi + Stok Menipis
+                }
+            ];
+
+            const defaultTransactions = [
+                { id: 'trx-1', type: 'IN', itemId: 'itm-3', itemName: 'Air mineral', category: 'Minuman', qty: 50, unit: 'botol', date: getRelativeDateString(-15), note: 'Stok awal gudang utama' },
+                { id: 'trx-2', type: 'IN', itemId: 'itm-1', itemName: 'Susu UHT', category: 'Minuman', qty: 25, unit: 'kotak', date: getRelativeDateString(-10), note: 'Pengiriman distributor susu' },
+                { id: 'trx-3', type: 'OUT', itemId: 'itm-1', itemName: 'Susu UHT', category: 'Minuman', qty: 5, unit: 'kotak', date: getRelativeDateString(-4), note: 'Penjualan retail toko' }
+            ];
+
+            const defaultActivities = [
+                { id: 'act-1', text: 'Menambahkan data awal 5 produk contoh ke sistem STOCK CARE', time: 'Hari ini', type: 'info' },
+                { id: 'act-2', text: 'Barang Keluar: 5 kotak Susu UHT (Penjualan retail toko)', time: '4 hari lalu', type: 'out' },
+                { id: 'act-3', text: 'Barang Masuk: 25 kotak Susu UHT dari distributor', time: '10 hari lalu', type: 'in' }
+            ];
+
+            return { defaultCategories, defaultItems, defaultTransactions, defaultActivities };
+        }
+
+        // Memuat data dari localStorage atau menginisialisasi data contoh jika kosong
+        function loadAppData() {
+            const savedItems = localStorage.getItem(STORAGE_KEYS.ITEMS);
+            const savedCategories = localStorage.getItem(STORAGE_KEYS.CATEGORIES);
+            const savedTransactions = localStorage.getItem(STORAGE_KEYS.TRANSACTIONS);
+            const savedActivities = localStorage.getItem(STORAGE_KEYS.ACTIVITIES);
+
+            if (!savedItems || !savedCategories) {
+                const seed = getInitialSeedData();
+                items = seed.defaultItems;
+                categories = seed.defaultCategories;
+                transactions = seed.defaultTransactions;
+                activities = seed.defaultActivities;
+                saveAllData();
+            } else {
+                items = JSON.parse(savedItems);
+                categories = JSON.parse(savedCategories);
+                transactions = savedTransactions ? JSON.parse(savedTransactions) : [];
+                activities = savedActivities ? JSON.parse(savedActivities) : [];
+            }
+        }
+
+        // Menyimpan seluruh data ke localStorage
+        function saveAllData() {
+            localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(items));
+            localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(categories));
+            localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(transactions));
+            localStorage.setItem(STORAGE_KEYS.ACTIVITIES, JSON.stringify(activities));
+        }
+
+        // Menambahkan catatan aktivitas baru untuk ditampilkan di Dashboard
+        function logActivity(text, type = 'info') {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+            activities.unshift({
+                id: 'act-' + Date.now(),
+                text: text,
+                time: 'Baru saja (' + timeStr + ')',
+                type: type
+            });
+            if (activities.length > 20) activities.pop(); // Batasi 20 aktivitas terbaru
+            saveAllData();
+        }
+
+        // =====================================================================
+        // 2. LOGIKA PERHITUNGAN KEDALUWARSA OTOMATIS
+        // =====================================================================
+        function getExpiryStatus(expiryDateStr) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const expDate = new Date(expiryDateStr);
+            expDate.setHours(0, 0, 0, 0);
+
+            const diffTime = expDate.getTime() - today.getTime();
+            const daysLeft = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+            if (daysLeft <= 0) {
+                return {
+                    code: 'EXPIRED',
+                    label: 'Sudah Kedaluwarsa',
+                    daysLeft: daysLeft,
+                    daysText: daysLeft === 0 ? 'Hari ini' : `Lewat ${Math.abs(daysLeft)} hari`,
+                    badgeClass: 'bg-rose-100 text-rose-700 border border-rose-200',
+                    dotClass: 'bg-rose-500'
+                };
+            } else if (daysLeft <= 30) {
+                return {
+                    code: 'WARNING',
+                    label: 'Segera Kedaluwarsa',
+                    daysLeft: daysLeft,
+                    daysText: `${daysLeft} hari lagi`,
+                    badgeClass: 'bg-amber-100 text-amber-800 border border-amber-200',
+                    dotClass: 'bg-amber-500'
+                };
+            } else {
+                return {
+                    code: 'SAFE',
+                    label: 'Aman',
+                    daysLeft: daysLeft,
+                    daysText: `${daysLeft} hari lagi`,
+                    badgeClass: 'bg-emerald-100 text-emerald-700 border border-emerald-200',
+                    dotClass: 'bg-emerald-500'
+                };
+            }
+        }
+
+        // Format tanggal YYYY-MM-DD menjadi format Indonesia (mis. 03 Des 2026)
+        function formatDateID(dateStr) {
+            if (!dateStr) return '-';
+            const date = new Date(dateStr);
+            return date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+        }
+
+        // =====================================================================
+        // 3. NAVIGASI ANTAR HALAMAN & RESPONSIF SIDEBAR
+        // =====================================================================
+        const PAGE_TITLES = {
+            dashboard: 'Dashboard Persediaan',
+            barang: 'Data Master Barang',
+            kategori: 'Kategori Barang',
+            masuk: 'Transaksi Barang Masuk',
+            keluar: 'Transaksi Barang Keluar',
+            kedaluwarsa: 'Monitoring Tanggal Kedaluwarsa',
+            laporan: 'Laporan Persediaan & Transaksi',
+            notifikasi: 'Notifikasi & Peringatan Sistem'
+        };
+
+        function navigateTo(pageId) {
+            // Sembunyikan semua section
+            document.querySelectorAll('.page-section').forEach(sec => sec.classList.remove('active'));
+            // Tampilkan section tujuan
+            const target = document.getElementById('section-' + pageId);
+            if (target) target.classList.add('active');
+
+            // Perbarui status aktif menu sidebar
+            document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+            const activeNav = document.getElementById('nav-' + pageId);
+            if (activeNav) activeNav.classList.add('active');
+
+            // Ubah judul pada header atas
+            document.getElementById('page-title').textContent = PAGE_TITLES[pageId] || 'STOCK CARE';
+
+            // Tutup sidebar otomatis pada layar mobile
+            const sidebar = document.getElementById('sidebar');
+            if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+                toggleSidebar();
+            }
+
+            // Refresh tampilan halaman terkait
+            refreshAllViews();
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            sidebar.classList.toggle('-translate-x-full');
+            overlay.classList.toggle('hidden');
+        }
+
+        // =====================================================================
+        // 4. RENDER DASHBOARD & GRAFIK
+        // =====================================================================
+        function renderDashboard() {
+            const totalItems = items.length;
+            const totalStock = items.reduce((sum, item) => sum + Number(item.stock), 0);
+            const lowStockItems = items.filter(item => Number(item.stock) <= 10);
+            
+            let expiringSoonItems = [];
+            let expiredItems = [];
+
+            items.forEach(item => {
+                const status = getExpiryStatus(item.expiryDate);
+                if (status.code === 'WARNING') expiringSoonItems.push({ ...item, status });
+                if (status.code === 'EXPIRED') expiredItems.push({ ...item, status });
+            });
+
+            // Update 5 Kartu Statistik
+            document.getElementById('stat-total-items').textContent = totalItems;
+            document.getElementById('stat-total-stock').textContent = totalStock.toLocaleString('id-ID');
+            document.getElementById('stat-low-stock').textContent = lowStockItems.length;
+            document.getElementById('stat-expiring-soon').textContent = expiringSoonItems.length;
+            document.getElementById('stat-expired').textContent = expiredItems.length;
+
+            // Update Badge Sidebar Kedaluwarsa
+            const expAlertCount = expiringSoonItems.length + expiredItems.length;
+            const sidebarExpBadge = document.getElementById('sidebar-exp-badge');
+            if (expAlertCount > 0) {
+                sidebarExpBadge.textContent = expAlertCount;
+                sidebarExpBadge.classList.remove('hidden');
+            } else {
+                sidebarExpBadge.classList.add('hidden');
+            }
+
+            // Render Daftar Prioritas Kedaluwarsa di Dashboard
+            const priorityList = [...expiredItems, ...expiringSoonItems].sort((a, b) => a.status.daysLeft - b.status.daysLeft);
+            const expContainer = document.getElementById('dashboard-expiry-list');
+            if (priorityList.length === 0) {
+                expContainer.innerHTML = `<div class="p-4 text-center text-xs text-slate-400 bg-slate-50 rounded-xl">Semua barang dalam kondisi aman dari kedaluwarsa.</div>`;
+            } else {
+                expContainer.innerHTML = priorityList.map(item => `
+                    <div class="flex items-center justify-between p-3 rounded-xl border ${item.status.code === 'EXPIRED' ? 'bg-rose-50/60 border-rose-200' : 'bg-amber-50/60 border-amber-200'}">
+                        <div>
+                            <p class="text-sm font-bold text-slate-800">${item.name}</p>
+                            <p class="text-xs text-slate-500">Stok: ${item.stock} ${item.unit} &bull; Exp: ${formatDateID(item.expiryDate)}</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${item.status.badgeClass}">
+                            ${item.status.daysText}
+                        </span>
+                    </div>
+                `).join('');
+            }
+
+            // Render Daftar Stok Menipis di Dashboard
+            const lowStockContainer = document.getElementById('dashboard-lowstock-list');
+            if (lowStockItems.length === 0) {
+                lowStockContainer.innerHTML = `<div class="p-4 text-center text-xs text-slate-400 bg-slate-50 rounded-xl">Tidak ada barang dengan stok menipis.</div>`;
+            } else {
+                lowStockContainer.innerHTML = lowStockItems.map(item => `
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-sky-100 text-navy-800 font-bold text-xs flex items-center justify-center">
+                                ${item.stock}
+                            </div>
+                            <div>
+                                <p class="text-sm font-semibold text-slate-800">${item.name}</p>
+                                <p class="text-xs text-slate-500">${item.category} &bull; Kode: ${item.code}</p>
+                            </div>
+                        </div>
+                        <span class="px-2.5 py-1 text-[11px] font-semibold bg-sky-100 text-sky-800 rounded-lg">
+                            Sisa ${item.stock} ${item.unit}
+                        </span>
+                    </div>
+                `).join('');
+            }
+
+            // Render Aktivitas Terbaru
+            const actContainer = document.getElementById('dashboard-activity-list');
+            if (activities.length === 0) {
+                actContainer.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Belum ada aktivitas tercatat.</p>`;
+            } else {
+                actContainer.innerHTML = activities.slice(0, 6).map(act => {
+                    let iconColor = 'bg-blue-100 text-navy-800';
+                    let iconName = 'info';
+                    if (act.type === 'in') { iconColor = 'bg-emerald-100 text-emerald-700'; iconName = 'arrow-down-left'; }
+                    if (act.type === 'out') { iconColor = 'bg-amber-100 text-amber-700'; iconName = 'arrow-up-right'; }
+                    if (act.type === 'delete') { iconColor = 'bg-rose-100 text-rose-700'; iconName = 'trash-2'; }
+
+                    return `
+                        <div class="flex items-start gap-3 text-xs">
+                            <div class="w-7 h-7 rounded-lg ${iconColor} flex items-center justify-center shrink-0 mt-0.5">
+                                <i data-lucide="${iconName}" class="w-3.5 h-3.5"></i>
+                            </div>
+                            <div class="flex-1">
+                                <p class="text-slate-700 font-medium leading-snug">${act.text}</p>
+                                <span class="text-[11px] text-slate-400">${act.time}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            renderStockChart();
+        }
+
+        // Membuat / memperbarui grafik batang stok berdasarkan kategori
+        function renderStockChart() {
+            const ctx = document.getElementById('stockChart');
+            if (!ctx) return;
+
+            const labels = categories.map(c => c.name);
+            const dataValues = categories.map(c => {
+                return items
+                    .filter(item => item.category === c.name)
+                    .reduce((total, item) => total + Number(item.stock), 0);
+            });
+
+            if (stockChartInstance) {
+                stockChartInstance.destroy();
+            }
+
+            stockChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Jumlah Stok Tersedia',
+                        data: dataValues,
+                        backgroundColor: [
+                            '#1E3A8A', // Biru Tua
+                            '#0EA5E9', // Biru Muda
+                            '#10B981', // Hijau Aksen
+                            '#3B82F6',
+                            '#0284C7',
+                            '#64748B'
+                        ],
+                        borderRadius: 8,
+                        barThickness: 32
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#F1F5F9' },
+                            ticks: { font: { size: 11 } }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // =====================================================================
+        // 5. CRUD DATA BARANG (TAMBAH, EDIT, HAPUS, CARI, FILTER, DETAIL)
+        // =====================================================================
+        function renderItemsTable() {
+            const searchQuery = document.getElementById('search-barang').value.toLowerCase().trim();
+            const categoryFilter = document.getElementById('filter-kategori-barang').value;
+            const sortBy = document.getElementById('sort-barang').value;
+
+            let filtered = items.filter(item => {
+                const matchSearch = item.name.toLowerCase().includes(searchQuery) || item.code.toLowerCase().includes(searchQuery);
+                const matchCat = categoryFilter === 'ALL' || item.category === categoryFilter;
+                return matchSearch && matchCat;
+            });
+
+            // Pengurutan data
+            if (sortBy === 'exp-asc') {
+                filtered.sort((a, b) => new Date(a.expiryDate) - new Date(b.expiryDate));
+            } else if (sortBy === 'exp-desc') {
+                filtered.sort((a, b) => new Date(b.expiryDate) - new Date(a.expiryDate));
+            } else if (sortBy === 'stock-asc') {
+                filtered.sort((a, b) => Number(a.stock) - Number(b.stock));
+            } else if (sortBy === 'name-asc') {
+                filtered.sort((a, b) => a.name.localeCompare(b.name));
+            }
+
+            const tbody = document.getElementById('table-barang-body');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-slate-400 text-sm">Tidak ada data barang yang sesuai dengan pencarian atau filter.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map((item, idx) => {
+                const expStatus = getExpiryStatus(item.expiryDate);
+                const isLowStock = Number(item.stock) <= 10;
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3.5 px-4 text-slate-500">${idx + 1}</td>
+                        <td class="py-3.5 px-4 font-mono text-xs font-bold text-navy-800">${item.code}</td>
+                        <td class="py-3.5 px-4 font-semibold text-slate-800">${item.name}</td>
+                        <td class="py-3.5 px-4"><span class="px-2.5 py-1 text-xs rounded-lg bg-slate-100 text-slate-700 font-medium">${item.category}</span></td>
+                        <td class="py-3.5 px-4 font-bold ${isLowStock ? 'text-rose-600' : 'text-slate-800'}">${item.stock}</td>
+                        <td class="py-3.5 px-4 text-slate-600">${item.unit}</td>
+                        <td class="py-3.5 px-4 text-slate-600 text-xs">${formatDateID(item.entryDate)}</td>
+                        <td class="py-3.5 px-4 text-slate-700 font-medium text-xs">${formatDateID(item.expiryDate)}</td>
+                        <td class="py-3.5 px-4">
+                            <div class="flex flex-col gap-1">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold w-fit ${expStatus.badgeClass}">
+                                    <span class="w-1.5 h-1.5 rounded-full ${expStatus.dotClass}"></span>
+                                    ${expStatus.label}
+                                </span>
+                                ${isLowStock ? `<span class="text-[10px] font-semibold text-sky-700">Stok Menipis</span>` : ''}
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <div class="flex items-center justify-center gap-1.5">
+                                <button onclick="viewItemDetail('${item.id}')" title="Lihat Detail" class="p-1.5 rounded-lg text-slate-500 hover:text-navy-800 hover:bg-sky-50 transition cursor-pointer">
+                                    <i data-lucide="eye" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="openItemModal('${item.id}')" title="Edit Barang" class="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition cursor-pointer">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="confirmDeleteItem('${item.id}')" title="Hapus Barang" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // Membuka Modal Tambah atau Edit Barang
+        function openItemModal(itemId = null) {
+            populateCategorySelects();
+            const modal = document.getElementById('modal-item');
+            const title = document.getElementById('modal-item-title');
+            const form = document.getElementById('form-item');
+            form.reset();
+
+            if (itemId) {
+                const item = items.find(i => i.id === itemId);
+                if (!item) return;
+                title.textContent = 'Edit Data Barang';
+                document.getElementById('item-id').value = item.id;
+                document.getElementById('item-code').value = item.code;
+                document.getElementById('item-name').value = item.name;
+                document.getElementById('item-category').value = item.category;
+                document.getElementById('item-stock').value = item.stock;
+                document.getElementById('item-unit').value = item.unit;
+                document.getElementById('item-entry-date').value = item.entryDate;
+                document.getElementById('item-expiry-date').value = item.expiryDate;
+            } else {
+                title.textContent = 'Tambah Barang Baru';
+                document.getElementById('item-id').value = '';
+                document.getElementById('item-code').value = 'BRG-' + String(items.length + 1).padStart(3, '0');
+                document.getElementById('item-entry-date').value = getRelativeDateString(0);
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeItemModal() {
+            const modal = document.getElementById('modal-item');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Menyimpan Data Barang (Baru / Update)
+        function handleSaveItem(event) {
+            event.preventDefault();
+            const id = document.getElementById('item-id').value;
+            const code = document.getElementById('item-code').value.trim().toUpperCase();
+            const name = document.getElementById('item-name').value.trim();
+            const category = document.getElementById('item-category').value;
+            const stock = parseInt(document.getElementById('item-stock').value, 10);
+            const unit = document.getElementById('item-unit').value.trim();
+            const entryDate = document.getElementById('item-entry-date').value;
+            const expiryDate = document.getElementById('item-expiry-date').value;
+
+            if (!code || !name || isNaN(stock) || stock < 0 || !unit || !entryDate || !expiryDate) {
+                showToast('Harap lengkapi seluruh kolom formulir dengan benar.', 'error');
+                return;
+            }
+
+            // Cek duplikasi kode barang
+            const duplicateCode = items.find(i => i.code === code && i.id !== id);
+            if (duplicateCode) {
+                showToast(`Kode barang "${code}" sudah digunakan oleh ${duplicateCode.name}.`, 'error');
+                return;
+            }
+
+            if (id) {
+                // Mode Edit
+                const index = items.findIndex(i => i.id === id);
+                if (index !== -1) {
+                    items[index] = { id, code, name, category, stock, unit, entryDate, expiryDate };
+                    logActivity(`Memperbarui data barang: ${name} (${code})`, 'info');
+                    showToast(`Data barang "${name}" berhasil diperbarui.`, 'success');
+                }
+            } else {
+                // Mode Tambah Baru
+                const newItem = {
+                    id: 'itm-' + Date.now(),
+                    code, name, category, stock, unit, entryDate, expiryDate
+                };
+                items.unshift(newItem);
+                logActivity(`Menambahkan barang baru: ${name} (${stock} ${unit})`, 'in');
+                showToast(`Barang baru "${name}" berhasil ditambahkan.`, 'success');
+            }
+
+            saveAllData();
+            closeItemModal();
+            refreshAllViews();
+        }
+
+        // Lihat Detail Barang
+        function viewItemDetail(itemId) {
+            const item = items.find(i => i.id === itemId);
+            if (!item) return;
+            const status = getExpiryStatus(item.expiryDate);
+
+            document.getElementById('detail-modal-content').innerHTML = `
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                    <div>
+                        <span class="text-xs font-mono font-bold text-navy-800">${item.code}</span>
+                        <h4 class="text-base font-bold text-slate-900">${item.name}</h4>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full text-xs font-bold ${status.badgeClass}">${status.label}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3 pt-2">
+                    <div class="p-3 rounded-xl border border-slate-100">
+                        <p class="text-xs text-slate-400">Kategori</p>
+                        <p class="font-semibold text-slate-800 mt-0.5">${item.category}</p>
+                    </div>
+                    <div class="p-3 rounded-xl border border-slate-100">
+                        <p class="text-xs text-slate-400">Stok Saat Ini</p>
+                        <p class="font-bold text-slate-800 mt-0.5">${item.stock} ${item.unit}</p>
+                    </div>
+                    <div class="p-3 rounded-xl border border-slate-100">
+                        <p class="text-xs text-slate-400">Tanggal Masuk</p>
+                        <p class="font-semibold text-slate-800 mt-0.5">${formatDateID(item.entryDate)}</p>
+                    </div>
+                    <div class="p-3 rounded-xl border border-slate-100">
+                        <p class="text-xs text-slate-400">Tanggal Kedaluwarsa</p>
+                        <p class="font-semibold text-slate-800 mt-0.5">${formatDateID(item.expiryDate)} (${status.daysText})</p>
+                    </div>
+                </div>
+            `;
+
+            const modal = document.getElementById('modal-detail');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDetailModal() {
+            const modal = document.getElementById('modal-detail');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmDeleteItem(itemId) {
+            const item = items.find(i => i.id === itemId);
+            if (!item) return;
+            openConfirmModal(
+                'Hapus Data Barang?',
+                `Barang "${item.name}" (${item.code}) akan dihapus permanen dari daftar persediaan.`,
+                () => {
+                    items = items.filter(i => i.id !== itemId);
+                    logActivity(`Menghapus barang: ${item.name} (${item.code})`, 'delete');
+                    saveAllData();
+                    refreshAllViews();
+                    showToast(`Barang "${item.name}" telah dihapus.`, 'success');
+                }
+            );
+        }
+
+        // =====================================================================
+        // 6. MANAJEMEN KATEGORI BARANG
+        // =====================================================================
+        function renderCategories() {
+            const grid = document.getElementById('categories-grid');
+            grid.innerHTML = categories.map(cat => {
+                const countItems = items.filter(i => i.category === cat.name).length;
+                const totalUnit = items.filter(i => i.category === cat.name).reduce((s, i) => s + Number(i.stock), 0);
+
+                return `
+                    <div class="p-4 rounded-xl border border-slate-200 hover:border-sky-300 bg-slate-50/50 flex flex-col justify-between transition">
+                        <div>
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-8 h-8 rounded-lg bg-navy-800 text-white flex items-center justify-center">
+                                        <i data-lucide="tag" class="w-4 h-4"></i>
+                                    </span>
+                                    <h3 class="font-bold text-slate-800 text-sm">${cat.name}</h3>
+                                </div>
+                                <div class="flex gap-1">
+                                    <button onclick="editCategory('${cat.id}')" class="p-1.5 text-slate-400 hover:text-amber-600 rounded-lg hover:bg-white transition cursor-pointer" title="Edit">
+                                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                    <button onclick="confirmDeleteCategory('${cat.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-white transition cursor-pointer" title="Hapus">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-2 line-clamp-2">${cat.desc || 'Tidak ada deskripsi.'}</p>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-slate-200/70 flex items-center justify-between text-xs">
+                            <span class="font-semibold text-navy-800">${countItems} Jenis Barang</span>
+                            <span class="text-slate-500">${totalUnit} Total Stok</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function handleSaveCategory(event) {
+            event.preventDefault();
+            const id = document.getElementById('edit-category-id').value;
+            const name = document.getElementById('input-category-name').value.trim();
+            const desc = document.getElementById('input-category-desc').value.trim();
+
+            if (!name) {
+                showToast('Nama kategori tidak boleh kosong.', 'error');
+                return;
+            }
+
+            if (id) {
+                const idx = categories.findIndex(c => c.id === id);
+                if (idx !== -1) {
+                    const oldName = categories[idx].name;
+                    categories[idx] = { id, name, desc };
+                    // Perbarui nama kategori pada item terkait
+                    items.forEach(item => {
+                        if (item.category === oldName) item.category = name;
+                    });
+                    logActivity(`Mengubah kategori "${oldName}" menjadi "${name}"`, 'info');
+                    showToast('Kategori berhasil diperbarui.', 'success');
+                }
+            } else {
+                const exists = categories.some(c => c.name.toLowerCase() === name.toLowerCase());
+                if (exists) {
+                    showToast('Nama kategori tersebut sudah ada.', 'error');
+                    return;
+                }
+                categories.push({ id: 'cat-' + Date.now(), name, desc });
+                logActivity(`Menambahkan kategori baru: ${name}`, 'info');
+                showToast(`Kategori "${name}" berhasil ditambahkan.`, 'success');
+            }
+
+            saveAllData();
+            resetCategoryForm();
+            refreshAllViews();
+        }
+
+        function editCategory(id) {
+            const cat = categories.find(c => c.id === id);
+            if (!cat) return;
+            document.getElementById('category-form-title').textContent = 'Edit Kategori';
+            document.getElementById('edit-category-id').value = cat.id;
+            document.getElementById('input-category-name').value = cat.name;
+            document.getElementById('input-category-desc').value = cat.desc;
+            document.getElementById('btn-save-category').textContent = 'Perbarui Kategori';
+            document.getElementById('btn-cancel-category').classList.remove('hidden');
+        }
+
+        function resetCategoryForm() {
+            document.getElementById('form-kategori').reset();
+            document.getElementById('edit-category-id').value = '';
+            document.getElementById('category-form-title').textContent = 'Tambah Kategori Baru';
+            document.getElementById('btn-save-category').textContent = 'Simpan Kategori';
+            document.getElementById('btn-cancel-category').classList.add('hidden');
+        }
+
+        function confirmDeleteCategory(id) {
+            const cat = categories.find(c => c.id === id);
+            if (!cat) return;
+            const usedCount = items.filter(i => i.category === cat.name).length;
+            if (usedCount > 0) {
+                showToast(`Kategori "${cat.name}" masih digunakan oleh ${usedCount} barang. Ubah kategori barang terlebih dahulu.`, 'error');
+                return;
+            }
+            openConfirmModal(
+                'Hapus Kategori?',
+                `Kategori "${cat.name}" akan dihapus dari sistem.`,
+                () => {
+                    categories = categories.filter(c => c.id !== id);
+                    saveAllData();
+                    refreshAllViews();
+                    showToast(`Kategori "${cat.name}" berhasil dihapus.`, 'success');
+                }
+            );
+        }
+
+        // Mengisi semua dropdown kategori di seluruh halaman
+        function populateCategorySelects() {
+            const selects = ['filter-kategori-barang', 'report-category', 'item-category'];
+            selects.forEach(selId => {
+                const el = document.getElementById(selId);
+                if (!el) return;
+                const currentVal = el.value;
+                const isFilter = selId !== 'item-category';
+                el.innerHTML = isFilter ? '<option value="ALL">Semua Kategori</option>' : '';
+                categories.forEach(cat => {
+                    el.innerHTML += `<option value="${cat.name}">${cat.name}</option>`;
+                });
+                if (currentVal && [...el.options].some(o => o.value === currentVal)) {
+                    el.value = currentVal;
+                }
+            });
+        }
+
+        // =====================================================================
+        // 7. TRANSAKSI BARANG MASUK & BARANG KELUAR
+        // =====================================================================
+        function populateTransactionItemSelects() {
+            const inSelect = document.getElementById('in-item-id');
+            const outSelect = document.getElementById('out-item-id');
+            
+            const optionsHtml = items.length === 0 
+                ? '<option value="">-- Belum ada data barang --</option>'
+                : items.map(i => `<option value="${i.id}">${i.code} - ${i.name} (Stok: ${i.stock} ${i.unit})</option>`).join('');
+
+            if (inSelect) inSelect.innerHTML = optionsHtml;
+            if (outSelect) {
+                outSelect.innerHTML = optionsHtml;
+                updateAvailableStockHint();
+            }
+        }
+
+        function updateAvailableStockHint() {
+            const itemId = document.getElementById('out-item-id').value;
+            const hintEl = document.getElementById('out-stock-hint');
+            const item = items.find(i => i.id === itemId);
+            if (item && hintEl) {
+                hintEl.textContent = `Stok tersedia saat ini: ${item.stock} ${item.unit}`;
+            } else if (hintEl) {
+                hintEl.textContent = 'Stok tersedia: -';
+            }
+        }
+
+        // Proses Transaksi Barang Masuk
+        function handleStockIn(event) {
+            event.preventDefault();
+            const itemId = document.getElementById('in-item-id').value;
+            const qty = parseInt(document.getElementById('in-qty').value, 10);
+            const date = document.getElementById('in-date').value;
+            const newExpiry = document.getElementById('in-new-expiry').value;
+            const note = document.getElementById('in-note').value.trim() || 'Penambahan stok masuk';
+
+            const itemIndex = items.findIndex(i => i.id === itemId);
+            if (itemIndex === -1 || isNaN(qty) || qty <= 0 || !date) {
+                showToast('Data barang masuk tidak valid. Periksa kembali isian Anda.', 'error');
+                return;
+            }
+
+            // Tambah stok secara otomatis
+            items[itemIndex].stock = Number(items[itemIndex].stock) + qty;
+            items[itemIndex].entryDate = date;
+            if (newExpiry) {
+                items[itemIndex].expiryDate = newExpiry;
+            }
+
+            const item = items[itemIndex];
+            transactions.unshift({
+                id: 'trx-' + Date.now(),
+                type: 'IN',
+                itemId: item.id,
+                itemName: item.name,
+                category: item.category,
+                qty: qty,
+                unit: item.unit,
+                date: date,
+                note: note
+            });
+
+            logActivity(`Barang Masuk: +${qty} ${item.unit} ${item.name}`, 'in');
+            saveAllData();
+            document.getElementById('form-barang-masuk').reset();
+            document.getElementById('in-date').value = getRelativeDateString(0);
+            refreshAllViews();
+            showToast(`Berhasil menambah ${qty} ${item.unit} ${item.name}.`, 'success');
+        }
+
+        // Proses Transaksi Barang Keluar (Dengan validasi stok mencukupi)
+        function handleStockOut(event) {
+            event.preventDefault();
+            const itemId = document.getElementById('out-item-id').value;
+            const qty = parseInt(document.getElementById('out-qty').value, 10);
+            const date = document.getElementById('out-date').value;
+            const note = document.getElementById('out-note').value.trim() || 'Pengeluaran barang';
+
+            const itemIndex = items.findIndex(i => i.id === itemId);
+            if (itemIndex === -1 || isNaN(qty) || qty <= 0 || !date) {
+                showToast('Data barang keluar tidak valid.', 'error');
+                return;
+            }
+
+            const item = items[itemIndex];
+            // Validasi: Jumlah keluar tidak boleh melebihi stok yang tersedia
+            if (qty > Number(item.stock)) {
+                showToast(`Gagal! Jumlah keluar (${qty}) melebihi stok tersedia (${item.stock} ${item.unit}).`, 'error');
+                return;
+            }
+
+            // Kurangi stok secara otomatis
+            items[itemIndex].stock = Number(item.stock) - qty;
+
+            transactions.unshift({
+                id: 'trx-' + Date.now(),
+                type: 'OUT',
+                itemId: item.id,
+                itemName: item.name,
+                category: item.category,
+                qty: qty,
+                unit: item.unit,
+                date: date,
+                note: note
+            });
+
+            logActivity(`Barang Keluar: -${qty} ${item.unit} ${item.name}`, 'out');
+            saveAllData();
+            document.getElementById('form-barang-keluar').reset();
+            document.getElementById('out-date').value = getRelativeDateString(0);
+            refreshAllViews();
+            showToast(`Berhasil mencatat keluar ${qty} ${item.unit} ${item.name}.`, 'success');
+        }
+
+        function renderTransactionTables() {
+            const inList = transactions.filter(t => t.type === 'IN');
+            const outList = transactions.filter(t => t.type === 'OUT');
+
+            const tbodyIn = document.getElementById('table-masuk-body');
+            tbodyIn.innerHTML = inList.length === 0
+                ? `<tr><td colspan="4" class="py-6 text-center text-slate-400 text-xs">Belum ada transaksi barang masuk.</td></tr>`
+                : inList.map(t => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 text-xs text-slate-600">${formatDateID(t.date)}</td>
+                        <td class="py-3 px-4 font-semibold text-slate-800">${t.itemName}</td>
+                        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-bold text-xs">+${t.qty} ${t.unit}</span></td>
+                        <td class="py-3 px-4 text-xs text-slate-500">${t.note}</td>
+                    </tr>
+                `).join('');
+
+            const tbodyOut = document.getElementById('table-keluar-body');
+            tbodyOut.innerHTML = outList.length === 0
+                ? `<tr><td colspan="4" class="py-6 text-center text-slate-400 text-xs">Belum ada transaksi barang keluar.</td></tr>`
+                : outList.map(t => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 text-xs text-slate-600">${formatDateID(t.date)}</td>
+                        <td class="py-3 px-4 font-semibold text-slate-800">${t.itemName}</td>
+                        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 font-bold text-xs">-${t.qty} ${t.unit}</span></td>
+                        <td class="py-3 px-4 text-xs text-slate-500">${t.note}</td>
+                    </tr>
+                `).join('');
+        }
+
+        // =====================================================================
+        // 8. MONITORING KEDALUWARSA
+        // =====================================================================
+        function setExpiryFilter(statusCode) {
+            document.getElementById('filter-expiry-status').value = statusCode;
+            renderExpiryMonitoring();
+        }
+
+        function renderExpiryMonitoring() {
+            const search = document.getElementById('search-expiry').value.toLowerCase().trim();
+            const statusFilter = document.getElementById('filter-expiry-status').value;
+
+            let safeCount = 0, warningCount = 0, expiredCount = 0;
+
+            const enriched = items.map(item => {
+                const status = getExpiryStatus(item.expiryDate);
+                if (status.code === 'SAFE') safeCount++;
+                if (status.code === 'WARNING') warningCount++;
+                if (status.code === 'EXPIRED') expiredCount++;
+                return { ...item, status };
+            });
+
+            document.getElementById('exp-count-safe').textContent = safeCount;
+            document.getElementById('exp-count-warning').textContent = warningCount;
+            document.getElementById('exp-count-expired').textContent = expiredCount;
+
+            // Urutkan dari yang paling cepat kedaluwarsa
+            enriched.sort((a, b) => a.status.daysLeft - b.status.daysLeft);
+
+            const filtered = enriched.filter(item => {
+                const matchSearch = item.name.toLowerCase().includes(search) || item.code.toLowerCase().includes(search);
+                const matchStatus = statusFilter === 'ALL' || item.status.code === statusFilter;
+                return matchSearch && matchStatus;
+            });
+
+            const tbody = document.getElementById('table-expiry-body');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400 text-sm">Tidak ada barang dalam kategori status kedaluwarsa ini.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(item => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="py-3.5 px-4 font-mono text-xs font-bold text-navy-800">${item.code}</td>
+                    <td class="py-3.5 px-4 font-semibold text-slate-800">${item.name}</td>
+                    <td class="py-3.5 px-4 text-xs text-slate-600">${item.category}</td>
+                    <td class="py-3.5 px-4 font-semibold text-slate-800">${item.stock} ${item.unit}</td>
+                    <td class="py-3.5 px-4 text-xs font-medium text-slate-700">${formatDateID(item.expiryDate)}</td>
+                    <td class="py-3.5 px-4 text-xs font-bold ${item.status.code === 'EXPIRED' ? 'text-rose-600' : item.status.code === 'WARNING' ? 'text-amber-600' : 'text-emerald-600'}">
+                        ${item.status.daysText}
+                    </td>
+                    <td class="py-3.5 px-4">
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${item.status.badgeClass}">
+                            <span class="w-2 h-2 rounded-full ${item.status.dotClass}"></span>
+                            ${item.status.label}
+                        </span>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // =====================================================================
+        // 9. LAPORAN & EKSPOR CSV
+        // =====================================================================
+        let currentReportRows = [];
+        let currentReportHeaders = [];
+
+        function renderReport() {
+            const type = document.getElementById('report-type').value;
+            const catFilter = document.getElementById('report-category').value;
+            const startDate = document.getElementById('report-date-start').value;
+            const endDate = document.getElementById('report-date-end').value;
+
+            const titleEl = document.getElementById('report-header-title');
+            const thead = document.getElementById('report-table-head');
+            const tbody = document.getElementById('report-table-body');
+
+            currentReportHeaders = [];
+            currentReportRows = [];
+
+            if (type === 'all-stock' || type === 'expiring-soon' || type === 'expired') {
+                const titles = {
+                    'all-stock': 'Laporan Seluruh Persediaan Barang',
+                    'expiring-soon': 'Laporan Barang Hampir Kedaluwarsa (1–30 Hari)',
+                    'expired': 'Laporan Barang Sudah Kedaluwarsa'
+                };
+                titleEl.textContent = titles[type];
+
+                currentReportHeaders = ['Kode Barang', 'Nama Barang', 'Kategori', 'Stok', 'Satuan', 'Tgl Masuk', 'Tgl Kedaluwarsa', 'Status'];
+
+                let list = items.map(i => ({ ...i, expStatus: getExpiryStatus(i.expiryDate) }));
+
+                if (type === 'expiring-soon') list = list.filter(i => i.expStatus.code === 'WARNING');
+                if (type === 'expired') list = list.filter(i => i.expStatus.code === 'EXPIRED');
+                if (catFilter !== 'ALL') list = list.filter(i => i.category === catFilter);
+                if (startDate) list = list.filter(i => i.entryDate >= startDate);
+                if (endDate) list = list.filter(i => i.entryDate <= endDate);
+
+                currentReportRows = list.map(i => [
+                    i.code, i.name, i.category, i.stock, i.unit, i.entryDate, i.expiryDate, i.expStatus.label
+                ]);
+            } else {
+                // Laporan Barang Masuk atau Barang Keluar
+                const isIn = type === 'stock-in';
+                titleEl.textContent = isIn ? 'Laporan Transaksi Barang Masuk' : 'Laporan Transaksi Barang Keluar';
+                currentReportHeaders = ['Tanggal Transaksi', 'Nama Barang', 'Kategori', 'Jumlah', 'Satuan', 'Keterangan'];
+
+                let list = transactions.filter(t => t.type === (isIn ? 'IN' : 'OUT'));
+                if (catFilter !== 'ALL') list = list.filter(t => t.category === catFilter);
+                if (startDate) list = list.filter(t => t.date >= startDate);
+                if (endDate) list = list.filter(t => t.date <= endDate);
+
+                currentReportRows = list.map(t => [
+                    t.date, t.itemName, t.category || '-', t.qty, t.unit, t.note
+                ]);
+            }
+
+            thead.innerHTML = `<tr>${currentReportHeaders.map(h => `<th class="py-3 px-4">${h}</th>`).join('')}</tr>`;
+
+            if (currentReportRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="${currentReportHeaders.length}" class="py-8 text-center text-slate-400 text-sm">Tidak ada data untuk kriteria filter laporan ini.</td></tr>`;
+            } else {
+                tbody.innerHTML = currentReportRows.map(row => `
+                    <tr class="hover:bg-slate-50">
+                        ${row.map((cell, idx) => `<td class="py-3 px-4 ${idx === 1 ? 'font-semibold text-slate-800' : 'text-slate-600'}">${cell}</td>`).join('')}
+                    </tr>
+                `).join('');
+            }
+        }
+
+        function exportReportCSV() {
+            if (currentReportRows.length === 0) {
+                showToast('Tidak ada data laporan untuk diunduh.', 'error');
+                return;
+            }
+            const csvContent = [
+                currentReportHeaders.join(','),
+                ...currentReportRows.map(r => r.map(val => `"${String(val).replace(/"/g, '""')}"`).join(','))
+            ].join('\n');
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const reportName = document.getElementById('report-type').value;
+            link.setAttribute('href', url);
+            link.setAttribute('download', `STOCK_CARE_${reportName}_${getRelativeDateString(0)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('File laporan CSV berhasil diunduh.', 'success');
+        }
+
+        // =====================================================================
+        // 10. SISTEM NOTIFIKASI OTOMATIS
+        // =====================================================================
+        function generateNotifications() {
+            const alerts = [];
+
+            items.forEach(item => {
+                const expStatus = getExpiryStatus(item.expiryDate);
+
+                // Peringatan 1: Sudah Kedaluwarsa
+                if (expStatus.code === 'EXPIRED') {
+                    alerts.push({
+                        level: 'danger',
+                        title: `Barang Sudah Kedaluwarsa: ${item.name}`,
+                        desc: `Kode ${item.code} telah melewati batas kedaluwarsa (${formatDateID(item.expiryDate)}). Sisa stok: ${item.stock} ${item.unit}.`,
+                        actionPage: 'kedaluwarsa'
+                    });
+                }
+                // Peringatan 2: Segera Kedaluwarsa
+                else if (expStatus.code === 'WARNING') {
+                    alerts.push({
+                        level: 'warning',
+                        title: `Segera Kedaluwarsa (${expStatus.daysText}): ${item.name}`,
+                        desc: `Akan kedaluwarsa pada ${formatDateID(item.expiryDate)}. Segera lakukan promosi atau penjualan.`,
+                        actionPage: 'kedaluwarsa'
+                    });
+                }
+
+                // Peringatan 3: Stok Hampir Habis
+                if (Number(item.stock) <= 10) {
+                    alerts.push({
+                        level: 'info',
+                        title: `Stok Hampir Habis: ${item.name}`,
+                        desc: `Tersisa ${item.stock} ${item.unit} di gudang. Segera lakukan pengisian ulang stok.`,
+                        actionPage: 'masuk'
+                    });
+                }
+            });
+
+            return alerts;
+        }
+
+        function renderNotifications() {
+            const alerts = generateNotifications();
+            const count = alerts.length;
+
+            // Update lencana angka pada Lonceng Topbar & Sidebar
+            const topCount = document.getElementById('topbar-notif-count');
+            const sideBadge = document.getElementById('sidebar-notif-badge');
+            const dropBadge = document.getElementById('dropdown-notif-badge');
+            const pageSummary = document.getElementById('notif-page-summary');
+
+            if (count > 0) {
+                topCount.textContent = count;
+                topCount.classList.remove('hidden');
+                sideBadge.textContent = count;
+                sideBadge.classList.remove('hidden');
+            } else {
+                topCount.classList.add('hidden');
+                sideBadge.classList.add('hidden');
+            }
+
+            dropBadge.textContent = `${count} Peringatan`;
+            pageSummary.textContent = `${count} Peringatan Aktif`;
+
+            // Isi Dropdown Lonceng
+            const dropList = document.getElementById('notif-dropdown-list');
+            if (count === 0) {
+                dropList.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Tidak ada peringatan baru. Semua stok aman!</div>`;
+            } else {
+                dropList.innerHTML = alerts.slice(0, 5).map(a => {
+                    const colorDot = a.level === 'danger' ? 'bg-rose-500' : a.level === 'warning' ? 'bg-amber-500' : 'bg-sky-500';
+                    return `
+                        <div onclick="navigateTo('${a.actionPage}'); toggleNotifDropdown(false);" class="p-3.5 hover:bg-slate-50 cursor-pointer transition flex items-start gap-3">
+                            <span class="w-2.5 h-2.5 rounded-full ${colorDot} mt-1.5 shrink-0"></span>
+                            <div>
+                                <p class="text-xs font-bold text-slate-800">${a.title}</p>
+                                <p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">${a.desc}</p>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Isi Halaman Penuh Notifikasi
+            const fullList = document.getElementById('notifications-full-list');
+            if (count === 0) {
+                fullList.innerHTML = `<div class="p-10 text-center text-sm text-slate-400 bg-slate-50 rounded-2xl">Hebat! Saat ini tidak ada barang yang stoknya menipis maupun mendekati kedaluwarsa.</div>`;
+            } else {
+                fullList.innerHTML = alerts.map(a => {
+                    const styles = a.level === 'danger'
+                        ? { bg: 'bg-rose-50/70 border-rose-200', iconBg: 'bg-rose-100 text-rose-600', icon: 'alert-octagon', btn: 'Periksa Barang' }
+                        : a.level === 'warning'
+                        ? { bg: 'bg-amber-50/70 border-amber-200', iconBg: 'bg-amber-100 text-amber-600', icon: 'clock-alert', btn: 'Cek Kedaluwarsa' }
+                        : { bg: 'bg-sky-50/70 border-sky-200', iconBg: 'bg-sky-100 text-sky-600', icon: 'package-minus', btn: 'Restock Sekarang' };
+
+                    return `
+                        <div class="p-4 rounded-2xl border ${styles.bg} flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div class="flex items-start gap-3.5">
+                                <div class="w-10 h-10 rounded-xl ${styles.iconBg} flex items-center justify-center shrink-0">
+                                    <i data-lucide="${styles.icon}" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h4 class="text-sm font-bold text-slate-800">${a.title}</h4>
+                                    <p class="text-xs text-slate-600 mt-0.5">${a.desc}</p>
+                                </div>
+                            </div>
+                            <button onclick="navigateTo('${a.actionPage}')" class="px-3.5 py-2 bg-white hover:bg-slate-50 text-navy-800 border border-slate-200 text-xs font-semibold rounded-xl shadow-2xs shrink-0 transition cursor-pointer">
+                                ${styles.btn} &rarr;
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+            }
+            lucide.createIcons();
+        }
+
+        function toggleNotifDropdown(forceState = null) {
+            const dropdown = document.getElementById('notif-dropdown');
+            if (forceState === false) {
+                dropdown.classList.add('hidden');
+            } else {
+                dropdown.classList.toggle('hidden');
+            }
+        }
+
+        // Tutup dropdown notifikasi jika klik di luar area
+        document.addEventListener('click', function(e) {
+            const btn = document.getElementById('notif-bell-btn');
+            const drop = document.getElementById('notif-dropdown');
+            if (btn && drop && !btn.contains(e.target) && !drop.contains(e.target)) {
+                drop.classList.add('hidden');
+            }
+        });
+
+        // =====================================================================
+        // 11. KOMPONEN UI PEMBANTU (TOAST, MODAL KONFIRMASI, RESET DATA)
+        // =====================================================================
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const isSuccess = type === 'success';
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold transition-all transform translate-y-0 ${
+                isSuccess ? 'bg-navy-900 text-white border-navy-800' : 'bg-rose-600 text-white border-rose-700'
+            }`;
+            toast.innerHTML = `
+                <i data-lucide="${isSuccess ? 'check-circle' : 'alert-circle'}" class="w-4 h-4 ${isSuccess ? 'text-emerald-400' : 'text-white'} shrink-0"></i>
+                <span>${message}</span>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        let confirmCallback = null;
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onConfirm;
+            const modal = document.getElementById('modal-confirm');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('modal-confirm');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            confirmCallback = null;
+        }
+
+        document.getElementById('confirm-yes-btn').addEventListener('click', () => {
+            if (typeof confirmCallback === 'function') confirmCallback();
+            closeConfirmModal();
+        });
+
+        function confirmResetDemoData() {
+            openConfirmModal(
+                'Reset Data Contoh?',
+                'Seluruh perubahan akan dikembalikan ke 5 data barang contoh awal STOCK CARE.',
+                () => {
+                    localStorage.removeItem(STORAGE_KEYS.ITEMS);
+                    localStorage.removeItem(STORAGE_KEYS.CATEGORIES);
+                    localStorage.removeItem(STORAGE_KEYS.TRANSACTIONS);
+                    localStorage.removeItem(STORAGE_KEYS.ACTIVITIES);
+                    loadAppData();
+                    refreshAllViews();
+                    showToast('Data contoh berhasil dipulihkan.', 'success');
+                }
+            );
+        }
+
+        // =====================================================================
+        // 12. INISIALISASI SAAT HALAMAN DIMUAT
+        // =====================================================================
+        function refreshAllViews() {
+            populateCategorySelects();
+            populateTransactionItemSelects();
+            renderDashboard();
+            renderItemsTable();
+            renderCategories();
+            renderTransactionTables();
+            renderExpiryMonitoring();
+            renderReport();
+            renderNotifications();
+            lucide.createIcons();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            // Tampilkan tanggal hari ini pada header
+            const now = new Date();
+            document.getElementById('current-date-display').textContent = now.toLocaleDateString('id-ID', {
+                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+            });
+
+            // Set default tanggal hari ini pada form transaksi masuk & keluar
+            const todayStr = getRelativeDateString(0);
+            document.getElementById('in-date').value = todayStr;
+            document.getElementById('out-date').value = todayStr;
+
+            // Muat data & render seluruh antarmuka
+            loadAppData();
+            refreshAllViews();
+        });
+    </script>
+</body>
+</html>
